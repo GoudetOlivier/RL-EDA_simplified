@@ -99,6 +99,14 @@ python summarize_res.py --dir <xp dir> --resfile curve --col-names "mean;q90" --
 
 One summary per problem (`--divide-stats`); jobs that differ only by the keys of `--group-stats` are grouped (mean, var, min, max over the jobs at each step). Outputs in `<xp dir>/summaries/curve/...`: per-group csv, `all_groups.csv`, `final_table.csv` (last step of each group, sorted according to the score direction), and pdf curves (copies in `summaries/recent_curves/`).
 
+**Figure 2 of the paper** (score and Hamming distance to the best solution, one curve per order configuration, one figure per combination of `adv`, `surrogate`, `kl`; configurations merged when sigma_T = sigma_G are read from their canonical job; seeds pooled):
+
+```
+python scripts/plot_fig2.py <xp dir>                                              # -> <xp dir>/summaries/fig2/
+python scripts/plot_fig2.py <xp dir> --fix adv=ties surrogate=ratio_train kl=k1_cross
+python scripts/plot_fig2.py <xp dir> --vary adv --fix gen_order=sigma train_order=sigma   # other comparisons
+```
+
 **Cancel jobs** whose configuration matches given values:
 
 ```

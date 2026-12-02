@@ -212,7 +212,11 @@ getArgs() {
 }
 
 declare -A parametres
-source "./$param_grid_file"   # chargement des listes d'hyperparametres a tester
+[[ "$param_grid_file" = /* ]] || param_grid_file="./$param_grid_file"
+source "$param_grid_file" || { echo "Erreur au chargement de $param_grid_file"; exit 1; }   # listes d'hyperparametres
+if (( ${#parametres[@]} == 0 )); then
+    echo "Erreur : $param_grid_file ne définit aucun parametres[...]"; exit 1
+fi
 
 xp_dir="$racine/xp/$nom_xps/"
 echo "XPs dir : $xp_dir"
