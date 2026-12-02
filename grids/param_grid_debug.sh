@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tiny grid to test the pipeline locally:
-#   bash launcher.sh test_pipeline --local --nb_parallel 2 --config config_debug --param_grid param_grid_debug.sh
+#   bash launcher.sh test_pipeline --local --nb_parallel 2 --config config_debug --param_grid debug
 #   python summarize_allres.py ../xp/test_pipeline
 
 declare -A parametres

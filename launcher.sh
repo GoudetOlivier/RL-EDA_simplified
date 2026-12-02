@@ -23,7 +23,8 @@
 #   --timeout HH:MM:SS      time limit of each job (default 20:00:00 on Jean Zay, 40:00:00 on hacienda)
 #   --nb_parallel N         max number of jobs running at the same time (local processes or slurm array %N)
 #   --config NAME           hydra config of configs/ (default config_base)
-#   --param_grid FILE       param grid file to source (default param_grid.sh)
+#   --param_grid FILE       param grid file to source (default grids/param_grid.sh); looked for as given, then in
+#                           grids/: --param_grid core = grids/param_grid_core.sh
 #   --overrides "k=v k=v"   hydra overrides added to every job (not written in configs.csv, but in setter_conf.yaml)
 #   --racine DIR            root of the xp directories (default $WORK/$nom_projet on clusters, .. in local mode)
 #   --dry                   create the xp dir, configs.csv (and submit.slurm), print what would be launched, launch nothing
@@ -33,7 +34,7 @@ account="kni"         # Jean Zay project (kni@v100, kni@a100, kni@h100, kni@cpu)
 
 nom_xps=$1
 if [[ -z "$nom_xps" || "$nom_xps" =~ ^-- ]]; then
-    echo "Usage : bash launcher.sh <nom_xps> [--local] [--dev] [--hacienda] [--cpu] [--gputype a100] [--config config_xxx] [--param_grid param_grid_xxx.sh] ..."
+    echo "Usage : bash launcher.sh <nom_xps> [--local] [--dev] [--hacienda] [--cpu] [--gputype a100] [--config config_xxx] [--param_grid core|grids/param_grid_xxx.sh] ..."
     exit 1
 fi
 shift
@@ -54,7 +55,7 @@ nb_parallel=""
 racine=""
 overrides=""
 config_name=""                  # hydra --config-name  (empty => configs/config_base.yaml)
-param_grid_file="param_grid.sh" # which param grid file to source
+param_grid_file="grids/param_grid.sh" # which param grid file to source
 
 need_arg() {  # $1 option, $2 value
     if [[ -z "$2" || "$2" =~ ^-- ]]; then
@@ -91,8 +92,11 @@ fi
 if [[ -n "$config_name" && ! -f "configs/$config_name.yaml" ]]; then
     echo "Erreur : configs/$config_name.yaml n'existe pas"; exit 1
 fi
+for cand in "$param_grid_file" "grids/$param_grid_file" "grids/$param_grid_file.sh" "grids/param_grid_$param_grid_file.sh"; do
+    if [[ -f "$cand" ]]; then param_grid_file="$cand"; break; fi
+done
 if [[ ! -f "$param_grid_file" ]]; then
-    echo "Erreur : $param_grid_file n'existe pas"; exit 1
+    echo "Erreur : param grid $param_grid_file introuvable (ni tel quel, ni dans grids/)"; exit 1
 fi
 
 echo "Projet : $nom_projet"

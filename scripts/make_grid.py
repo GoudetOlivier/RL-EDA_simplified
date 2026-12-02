@@ -3,7 +3,7 @@
 Usage (from the repository root):
     python scripts/make_grid.py --stage core --out runs_core.sh
     python scripts/make_grid.py --stage full --problems "NK 256 4" "QUBO 128 0" --out runs_full.sh
-    python scripts/make_grid.py --stage core --seeds 0 1 2 --param_grid param_grid_core.sh   # for launcher.sh
+    python scripts/make_grid.py --stage core --seeds 0 1 2 --param_grid param_grid_core.sh   # -> grids/, for launcher.sh
 
 With --param_grid, a param grid file for launcher.sh is written instead (the variant keys and the problem keys are
 coupled with ':' so that only the listed configurations are run, crossed with the problems and the seeds).
@@ -79,6 +79,9 @@ VARIANT_KEYS = ["gen_order", "train_order", "adv", "surrogate", "kl"]
 
 
 def write_param_grid(args, cfgs):
+    if os.sep not in args.param_grid:   # bare file name -> grids/ directory of the repository
+        args.param_grid = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "grids",
+                                       args.param_grid)
     problems = [":".join(pb.split()) for pb in args.problems]
     variants = [":".join(c[k] for k in VARIANT_KEYS) for c in cfgs]
     with open(args.param_grid, "w") as f:
@@ -105,7 +108,7 @@ def main():
     parser.add_argument("--extra", default="", help="extra arguments passed to main_rl_eda.py (e.g. '--beta 1 --nb_train 50')")
     parser.add_argument("--tag", default="", help="tag added to the result file names")
     parser.add_argument("--out", default="runs.sh")
-    parser.add_argument("--param_grid", default=None, help="write a param grid file for launcher.sh instead")
+    parser.add_argument("--param_grid", default=None, help="write a param grid file for launcher.sh instead (bare name: written in grids/)")
     args = parser.parse_args()
 
     cfgs = stage_configs(args.stage)
