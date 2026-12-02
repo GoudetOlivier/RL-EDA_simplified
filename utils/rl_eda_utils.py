@@ -31,6 +31,16 @@ class OrderGenerator(torch.nn.Module):
 
         return order, mask
 
+    def get_identity_order(self):
+
+        # Fixed order (original order of the problem's dimensions) for every individual
+        with torch.no_grad():
+
+            order = torch.arange(self.N, device=self.device).repeat(self.nb_runs, self.size_pop, 1)
+            mask = self.A.clone()
+
+        return order, mask
+
 
 
 
@@ -87,8 +97,13 @@ class RL_EDA_generator(torch.nn.Module):
 
 
     def __init__(self, data_shape, nh, size_pop,  numberHiddenLayersG=1,
-                 device="cuda:0", cat_sizes=None, activation="Tanh"):
-        """Init the model."""
+                 device="cuda:0", cat_sizes=None, activation="Tanh", train_hidden=True):
+        """Init the model.
+
+        train_hidden: if True, the input and hidden layers are registered as sub-modules and trained with the output
+        layer; if False, they are kept in plain Python lists, so that they stay at their random initialization and only
+        the output layer is trained (behaviour of the original code).
+        """
         super(RL_EDA_generator, self).__init__()
 
         self.size_pop = size_pop
@@ -121,18 +136,19 @@ class RL_EDA_generator(torch.nn.Module):
         self.tensor_index_variables = index_variables.unsqueeze(0).unsqueeze(0).unsqueeze(3).unsqueeze(4).repeat([data_shape[0],size_pop,1,1,self.max_cat_size])
 
 
-        # These layers are not trained
-        #self.list_input_layer = torch.nn.ModuleList()
-        self.list_input_layer = []
+        # Input and hidden layers: trained only if registered in a ModuleList (train_hidden=True)
+        self.train_hidden = train_hidden
+        layer_list = torch.nn.ModuleList if train_hidden else list
+
+        self.list_input_layer = layer_list()
         self.list_input_layer.append(LinearCustom(data_shape[0], nb_vars, size_data_input, nh, size_pop))
 
-        # self.list_hidden_layer = torch.nn.ModuleList()
-        self.list_hidden_layer = []
+        self.list_hidden_layer = layer_list()
         for i in range(numberHiddenLayersG):
             self.list_hidden_layer.append(LinearCustom(data_shape[0], nb_vars, nh, nh, size_pop))
 
 
-        # Only the last layer is trained
+        # The output layer is always trained
         self.output_layer = LinearCustom(data_shape[0], nb_vars, nh, output_dim, size_pop)
 
 

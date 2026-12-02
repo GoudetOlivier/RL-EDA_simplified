@@ -46,7 +46,16 @@ if __name__ == '__main__':
     # RL options
     parser.add_argument('--beta', type=float, default=1, help='beta : KL coefficient')
     parser.add_argument('--nb_train', type=int, default=50, help='nb epoch training at each iteration')
-    parser.add_argument('--learning_rate', type=int, default=0.001, help='learning rate optimizer')
+    parser.add_argument('--learning_rate', type=float, default=0.001, help='learning rate optimizer')
+
+    # Variant options (defaults reproduce the original code, except --train_hidden which is on by default)
+    parser.add_argument('--gen_order', type=str, default="sigma", choices=["sigma", "delta"], help='generation order: random (sigma) or fixed (delta)')
+    parser.add_argument('--train_order', type=str, default="sigma", choices=["sigma", "delta"], help='training order: new random order at each epoch (sigma) or generation order (delta)')
+    parser.add_argument('--adv', type=str, default="old", choices=["old", "ties", "ties_pos"], help='advantages: old (arbitrary tie-break), ties (tie-averaged), ties_pos (positive part of U, tie-averaged)')
+    parser.add_argument('--surrogate', type=str, default="ratio_gen", choices=["ratio_gen", "ratio_train", "log"], help='surrogate: ratio with old policy in generation context, ratio with old policy in training context, or log-likelihood (IGO-ML)')
+    parser.add_argument('--kl', type=str, default="full_cross", choices=["full_cross", "full_gen", "full_train", "k1_cross", "k1_gen", "k1_train"], help='KL regularization variant')
+    parser.add_argument('--train_hidden', action=argparse.BooleanOptionalAction, default=True, help='train the input and hidden layers of the generator (--no-train_hidden: only the output layer is trained, as in the original code)')
+    parser.add_argument('--tag', type=str, default="", help='optional tag added to the result file name')
 
 
 
@@ -76,6 +85,14 @@ if __name__ == '__main__':
     typeStrategy = args.type_strategy
     activation = args.activation
     
+    gen_order = args.gen_order
+    train_order = args.train_order
+    adv = args.adv
+    surrogate = args.surrogate
+    kl = args.kl
+    tag = args.tag
+    train_hidden = args.train_hidden
+
     numberHiddenLayersG = args.numberHiddenLayersG
     nh = args.nh
 
@@ -156,7 +173,7 @@ if __name__ == '__main__':
 
     name_file_result = "Test_" + type_strategy + "_" + type_problem + "_N_" + str(N) + "_t_" + str(
         type_instance) + "_lambda_" + str(lambda_) + "_beta_" + str(beta) + "_nb_train_" + str(
-        nb_train)  + "_L_" + str(numberHiddenLayersG) + "_nh_" + str(nh) + "_activation_" + str(activation)  + "_" + datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "_" + str(seed) + ".txt"
+        nb_train)  + "_L_" + str(numberHiddenLayersG) + "_nh_" + str(nh) + "_activation_" + str(activation) + "_gen_" + gen_order + "_train_" + train_order + "_adv_" + adv + "_sur_" + surrogate + "_kl_" + kl + "_trainhid_" + str(int(train_hidden)) + (("_" + tag) if tag else "") + "_" + datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "_" + str(seed) + ".txt"
 
 
 
@@ -167,7 +184,9 @@ if __name__ == '__main__':
 
         
     strategy = factory.createStrategyEA(typeStrategy, dim, lambda_, mu, rho, beta, device, numberHiddenLayersG, nh,
-                                         nb_train, epsilon, learning_rate, dim_variables, activation)
+                                         nb_train, epsilon, learning_rate, dim_variables, activation,
+                                         gen_order=gen_order, train_order=train_order, adv=adv,
+                                         surrogate=surrogate, kl=kl, train_hidden=train_hidden)
 
 
     # Lancement des (nb_instances * nb_restarts) runs
