@@ -68,6 +68,8 @@ Each run writes in `savedir = results/<job>/`:
 | `final_scores.csv` | best score of each run: `instance, restart, score` |
 | `summary.yaml` | final statistics, runtime, direction (`max` for NK/NK3 fitness, `min` for QUBO energy) |
 
+Options `distill_gamma` / `distill_M` (order distillation: `+ gamma * mean log pi_theta(x | sigma_T)` on `distill_M` fresh samples `x ~ pi_old(.|sigma_G)` per update, no evaluation of f; 0 = off) and `diagnostics: true` (columns `order_kl` = k1 estimate of `KL(pi_theta(.|sigma_1) || pi_theta(.|sigma_2))` per sequence, `ctx_tv` = mean total variation between the conditionals of a variable in two random contexts), see `eda_strategies/RL_EDA.py`.
+
 Scores are in the natural scale of the problem: NK fitness (higher is better), QUBO energy x^T Q x (lower is better). `main_rl_eda.py` still works as before (same txt files).
 
 **A grid.** Param grid files (`grids/param_grid*.sh`) list the values to test:

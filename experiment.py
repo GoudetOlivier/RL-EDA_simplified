@@ -19,7 +19,7 @@ DEFAULTS = dict(
     budget=10000, lambda_=10, numberHiddenLayersG=-1, nh=None, activation=None, share_params=True,
     epsilon=0.001, beta=1.0, nb_train=50, learning_rate=0.001, gen_order="sigma", train_order="sigma",
     adv="old", surrogate="ratio_gen", kl="full_cross", train_hidden=True, mu=3, rho=0.1,
-    instances_dir="instances",
+    instances_dir="instances", distill_gamma=0.0, distill_M=100, diagnostics=False,
 )
 
 # score direction of each problem (scores returned / logged in the natural scale of the problem)
@@ -81,7 +81,8 @@ def run_experiment(type_problem, dim, type_instance, name_file=None, logger=None
         p["type_strategy"], dim, lambda_, p["mu"], p["rho"], p["beta"], device, L, nh, p["nb_train"],
         p["epsilon"], p["learning_rate"], dim_variables, activation,
         gen_order=p["gen_order"], train_order=p["train_order"], adv=p["adv"], surrogate=p["surrogate"],
-        kl=p["kl"], train_hidden=p["train_hidden"], share_params=p["share_params"])
+        kl=p["kl"], train_hidden=p["train_hidden"], share_params=p["share_params"],
+        distill_gamma=p["distill_gamma"], distill_M=p["distill_M"], diagnostics=p["diagnostics"])
 
     if type_problem == "QUBO":
         scores = get_Score_trajectoriesQUBO_cuda(strategy, N, p["nb_instances_test"], p["nb_restarts"], p["budget"],

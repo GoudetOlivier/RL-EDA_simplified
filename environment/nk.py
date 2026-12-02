@@ -176,6 +176,8 @@ def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, 
         # Hamming distances between each individual of the population and the best solution found so far (runs x lambda)
         if(logger is not None and (((epoch + 1)*size_pop) % log_every == 0 or epoch == nb_iterations - 1)):
             dist = (tensor_solution.squeeze(3) != bestGlobalSolution.unsqueeze(1)).sum(2).float().cpu().numpy()
+            # optional diagnostics of the model (order inconsistency, context dependence), per run
+            diag = strategy.order_diagnostics() if getattr(strategy, "diagnostics", False) else None
 
         strategy.updateDistribution(tensor_solution, tensor_score)
 
@@ -188,7 +190,7 @@ def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, 
         if(logger is not None):
             evals = (epoch + 1)*size_pop
             if(evals % log_every == 0 or epoch == nb_iterations - 1):
-                logger(evals, bestScore.cpu().numpy(), dist)
+                logger(evals, bestScore.cpu().numpy(), dist, diag)
 
         if(name_file is not None):
             if(((epoch +1)*size_pop) % 100 == 0):

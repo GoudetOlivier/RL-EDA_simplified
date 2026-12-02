@@ -33,6 +33,8 @@ if __name__ == '__main__':
     parser.add_argument('--numberHiddenLayersG', type=int, default=-1, help='number of hidden layers in the generator in addition to the input layer (-1: int(max(0, log2(N) + max_card - 8)) with shared parameters, 0 without)')
     parser.add_argument('--nh', type=int, default=None, help='number of neurons in each hidden layer of the generator (default: 100 with shared parameters, 20 without; -1: N)')
     parser.add_argument('--activation', type=str, default=None, help='activation function in generator: Tanh, relu, gelu, leaky_relu (default: relu with shared parameters, Tanh without)')
+    parser.add_argument('--distill_gamma', type=float, default=0.0, help='weight of the optional order-distillation term (0 = off): + gamma * mean log pi_theta(x | sigma_T) on fresh samples x ~ pi_old(.|sigma_G)')
+    parser.add_argument('--distill_M', type=int, default=100, help='samples of the old model drawn per update for the distillation term')
     parser.add_argument('--share_params', action=argparse.BooleanOptionalAction, default=True, help='one network shared by all variables (default) or one network per variable (--no-share_params, standard version of the paper: by default 1 hidden layer of 20 Tanh neurons)')
      
     parser.add_argument('--epsilon', type=float, default=0.001, help='probability threshold')

@@ -56,6 +56,12 @@ adv: old                         # old | ties | ties_pos
 surrogate: ratio_gen             # ratio_gen | ratio_train | log
 kl: full_cross                   # full_cross | full_gen | full_train | k1_cross | k1_gen | k1_train
 
+# optional order distillation (see eda_strategies/RL_EDA.py): + distill_gamma * mean log pi_theta(x | sigma_T)
+# on fresh samples x ~ pi_old(.|sigma_G) of the old model (no evaluation of f); 0 = off
+distill_gamma: 0.0
+distill_M: 100                   # samples drawn per update (chunks of lambda_, one chunk per epoch, cycling)
+diagnostics: false               # log order_kl and ctx_tv in curve.csv (model samples only, no evaluation of f)
+
 # ---------------- hydra: no outputs/ dir, no chdir, hydra log in savedir ----------------
 hydra:
   output_subdir: null
