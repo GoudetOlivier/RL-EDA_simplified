@@ -57,7 +57,7 @@ python main.py type_problem=QUBO dim=128 type_instance=0 adv=ties surrogate=rati
 python main.py --config-name=config_paper_standard          # variant yaml: defaults: [config_base, _self_]
 ```
 
-Variant yamls: `config_corrected` (ties, ratio_train, k1_cross), `config_paper_standard` (one network per variable, 1 x 20 Tanh), `config_debug` (2 instances x 2 restarts, 500 evaluations, CPU). `device: auto` uses `cuda:0` if available, else the CPU.
+Variant yamls: `config_corrected` (ties, ratio_train, k1_cross), `config_paper_standard` (one network per variable, 1 x 20 Tanh), `config_paper_share` (share-params variant of the paper: one shared MLP, 2 x 100 Tanh, whatever N; `config_base` uses instead the code's adaptive depth `int(max(0, log2(N) + max_card - 8))` + 1 hidden layers and relu), `config_debug` (2 instances x 2 restarts, 500 evaluations, CPU). `device: auto` uses `cuda:0` if available, else the CPU.
 
 Each run writes in `savedir = results/<job>/`:
 

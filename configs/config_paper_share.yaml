@@ -1,0 +1,12 @@
+# Share-params variant of the paper (appendix "Variant Sharing Parameters of Hidden Layers"):
+# a single MLP with 2 hidden layers of 100 neurons for all variables, other hyperparameters as the standard version (Tanh).
+# numberHiddenLayersG counts the hidden layers in addition to the input layer: 1 -> 2 hidden layers.
+# (config_base instead uses the code's adaptive depth int(max(0, log2(N) + max_card - 8)) and relu.)
+defaults:
+  - config_base
+  - _self_
+
+share_params: true
+numberHiddenLayersG: 1
+nh: 100
+activation: Tanh
