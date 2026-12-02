@@ -1,0 +1,11 @@
+# Tiny runs to test the pipeline (local, CPU): 2 instances x 2 restarts, 500 evaluations
+defaults:
+  - config_base
+  - _self_
+
+nb_instances_test: 2
+nb_restarts: 2
+budget: 500
+nb_train: 5
+log_every: 50
+device: cpu

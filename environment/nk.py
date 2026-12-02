@@ -110,7 +110,7 @@ def getTensorInstances_NK(path, nb_instances, nb_restarts, size_pop,  N, D,  K, 
 
 
 
-def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, budget, size_pop, vectorIndex, tensor_matrix_locus, tensor_matrix_contrib, device, verbose, name_file):
+def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, budget, size_pop, vectorIndex, tensor_matrix_locus, tensor_matrix_contrib, device, verbose, name_file, logger=None, log_every=100):
 
 
 
@@ -179,6 +179,12 @@ def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, 
             pbar.set_postfix(bestScore=torch.mean(bestScore).item(),
                             current_score = torch.mean(current_score).item())
 
+        # logger(evals, scores): scores = best-so-far score of each run, natural scale of the problem
+        if(logger is not None):
+            evals = (epoch + 1)*size_pop
+            if(evals % log_every == 0 or epoch == nb_iterations - 1):
+                logger(evals, bestScore.cpu().numpy())
+
         if(name_file is not None):
             if(((epoch +1)*size_pop) % 100 == 0):
                 
@@ -200,7 +206,8 @@ def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, 
                 f_results.close()
 
             
-    return -bestScore_np
+    # best score of each run, in the natural scale of the problem (NK: fitness, to maximize)
+    return bestScore.cpu().numpy()
 
 
 

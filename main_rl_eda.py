@@ -1,15 +1,9 @@
 import numpy as np
 import argparse
 import datetime
-import torch
 import os
-import random
-import math
 
-from eda_strategies.FactoryStrategyEA import FactoryStrategyEA
-
-from environment.qubo import getTensorInstances_QUBO, get_Score_trajectoriesQUBO_cuda
-from environment.nk import getTensorInstances_NK, get_Score_trajectoriesNK_cuda
+from experiment import run_experiment, resolve_architecture, DEFAULTS
 
 import warnings
 
@@ -57,6 +51,7 @@ if __name__ == '__main__':
     parser.add_argument('--kl', type=str, default="full_cross", choices=["full_cross", "full_gen", "full_train", "k1_cross", "k1_gen", "k1_train"], help='KL regularization variant')
     parser.add_argument('--train_hidden', action=argparse.BooleanOptionalAction, default=True, help='train the input and hidden layers of the generator (--no-train_hidden: only the output layer is trained, as in the original code)')
     parser.add_argument('--tag', type=str, default="", help='optional tag added to the result file name')
+    parser.add_argument('--instances_dir', type=str, default="instances", help='directory containing the QUBO, nk and nk3 instance folders')
 
 
 
@@ -68,153 +63,33 @@ if __name__ == '__main__':
 
     args = parser.parse_args()
 
-    device = args.device
     type_strategy = args.type_strategy
+    type_problem = args.type_problem
     dim = args.dim
     type_instance = args.type_instance
-    type_problem = args.type_problem
-    nb_restarts = args.nb_restarts
-    nb_instances_test = args.nb_instances_test
-    seed = args.seed
-    lambda_ = args.lambda_
-    verbose = args.verbose
-    budget = args.budget
-    beta = args.beta
-    nb_train = args.nb_train
-    epsilon = args.epsilon
-    learning_rate = args.learning_rate
-    typeStrategy = args.type_strategy
-    activation = args.activation
-    
-    gen_order = args.gen_order
-    train_order = args.train_order
-    adv = args.adv
-    surrogate = args.surrogate
-    kl = args.kl
-    tag = args.tag
-    train_hidden = args.train_hidden
-    share_params = args.share_params
 
-    numberHiddenLayersG = args.numberHiddenLayersG
-    nh = args.nh
+    pathResult = os.path.join("results", type_strategy, type_problem, str(dim), str(type_instance)) + "/"
+    os.makedirs(pathResult, exist_ok=True)
 
- 
+    dim_variables = [3 if type_problem == "NK3" else 2] * dim
+    nh, activation, numberHiddenLayersG = resolve_architecture(dim, dim_variables, args.share_params, args.nh,
+                                                               args.activation, args.numberHiddenLayersG)
 
+    name_file_result = "Test_" + type_strategy + "_" + type_problem + "_N_" + str(dim) + "_t_" + str(
+        type_instance) + "_lambda_" + str(args.lambda_) + "_beta_" + str(args.beta) + "_nb_train_" + str(
+        args.nb_train) + "_L_" + str(numberHiddenLayersG) + "_nh_" + str(nh) + "_activation_" + str(activation) \
+        + "_gen_" + args.gen_order + "_train_" + args.train_order + "_adv_" + args.adv + "_sur_" + args.surrogate \
+        + "_kl_" + args.kl + "_trainhid_" + str(int(args.train_hidden)) + "_share_" + str(int(args.share_params)) \
+        + (("_" + args.tag) if args.tag else "") + "_" + datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") \
+        + "_" + str(args.seed) + ".txt"
 
-    mu = args.mu
-    rho = args.rho
-
-    torch.manual_seed(seed)
-    np.random.seed(seed)
-    random.seed(seed)
-
-    N = dim
-
-    if not os.path.exists("results/" + typeStrategy):
-        os.mkdir("results/" + typeStrategy)
-
-    if not os.path.exists("results/" + typeStrategy + "/" + type_problem):
-        os.mkdir("results/" + typeStrategy + "/" + str(type_problem))
-
-    if not os.path.exists("results/" + typeStrategy + "/" + type_problem + "/" + str(dim)):
-        os.mkdir("results/" + typeStrategy + "/" + type_problem + "/" + str(dim))
-
-    if not os.path.exists("results/" + typeStrategy + "/" + type_problem + "/" + str(dim) + "/" + str(type_instance)):
-        os.mkdir("results/" + typeStrategy + "/" + type_problem + "/" + str(dim) + "/" + str(type_instance))
-
-    pathResult = "results/" + typeStrategy + "/" + type_problem + "/" + str(dim) + "/" + str(type_instance) + "/"
-
-
-    # Chargement des instances QUBO
-    if (type_problem == "QUBO"):
-
-        instance_path = "instances/QUBO/"
-        tensor_Q_test = getTensorInstances_QUBO(instance_path, nb_instances_test, nb_restarts, N, type_instance, device,
-                                                "test")
-        
-
-    # Chargement des instances NK
-    elif (type_problem == "NK"):
-
-        D = 2
-        vectorIndex = np.zeros((type_instance + 1))
-        for i in range(type_instance + 1):
-            vectorIndex[i] = D ** (type_instance - i)
-        vectorIndex_th = torch.tensor(vectorIndex, dtype=torch.float32).to(device)
-
-        tensor_matrix_locus, tensor_matrix_contrib, tensor_Q_test = getTensorInstances_NK(
-            "instances/nk/" + str(dim) + "/" + str(type_instance) + "/", nb_instances_test, nb_restarts, lambda_, dim,
-            D, type_instance, device)
-
-    # Chargement des instances NK3 (NK avec 3 catégories)
-    elif(type_problem == "NK3"):
-
-        D = 3
-        vectorIndex = np.zeros((type_instance + 1))
-        for i in range(type_instance + 1):
-            vectorIndex[i] = D ** (type_instance - i)
-        vectorIndex_th = torch.tensor(vectorIndex, dtype=torch.float32).to(device)
-
-
-        tensor_matrix_locus, tensor_matrix_contrib, tensor_Q_test = getTensorInstances_NK("instances/nk3/" + str(dim) + "/" + str(type_instance) + "/", nb_instances_test, nb_restarts, lambda_, dim, D, type_instance, device)
-
-    if (type_problem == "NK3"):
-        dim_variables = [3 for i in range(N)] 
-    elif (type_problem == "NK"):
-        dim_variables = [2 for i in range(N)]      
-    elif (type_problem == "QUBO"):
-        dim_variables = [2 for i in range(N)]
-
-
-    if(nh is None):
-        nh = 100 if share_params else 20
-
-    if(nh == -1):
-        nh = N
-
-    if(activation is None):
-        activation = "relu" if share_params else "Tanh"
-
-    if(numberHiddenLayersG == -1):
-        numberHiddenLayersG = int(max(0,math.log2(N)  + max(dim_variables) - 8)) if share_params else 0
-
-
-    name_file_result = "Test_" + type_strategy + "_" + type_problem + "_N_" + str(N) + "_t_" + str(
-        type_instance) + "_lambda_" + str(lambda_) + "_beta_" + str(beta) + "_nb_train_" + str(
-        nb_train)  + "_L_" + str(numberHiddenLayersG) + "_nh_" + str(nh) + "_activation_" + str(activation) + "_gen_" + gen_order + "_train_" + train_order + "_adv_" + adv + "_sur_" + surrogate + "_kl_" + kl + "_trainhid_" + str(int(train_hidden)) + "_share_" + str(int(share_params)) + (("_" + tag) if tag else "") + "_" + datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "_" + str(seed) + ".txt"
-
-
-
-    # Création de l'EDA
-    factory = FactoryStrategyEA()
-    
-    
-
-        
-    strategy = factory.createStrategyEA(typeStrategy, dim, lambda_, mu, rho, beta, device, numberHiddenLayersG, nh,
-                                         nb_train, epsilon, learning_rate, dim_variables, activation,
-                                         gen_order=gen_order, train_order=train_order, adv=adv,
-                                         surrogate=surrogate, kl=kl, train_hidden=train_hidden,
-                                         share_params=share_params)
-
+    params = {k: v for k, v in vars(args).items() if k in DEFAULTS}
 
     # Lancement des (nb_instances * nb_restarts) runs
-    if (type_problem == "QUBO"):
-        list_scores = get_Score_trajectoriesQUBO_cuda(strategy, N, nb_instances_test, nb_restarts, budget, lambda_,
-                                                      tensor_Q_test, device, verbose, pathResult + name_file_result)
-
-    elif (type_problem == "NK" or type_problem == "NK3"):
-        list_scores = get_Score_trajectoriesNK_cuda(strategy, N, type_instance, D, nb_instances_test, nb_restarts,
-                                                    budget, lambda_,
-                                                    vectorIndex_th, tensor_matrix_locus,
-                                                    tensor_matrix_contrib, device, verbose,
-                                                    pathResult + name_file_result)
+    list_scores, _ = run_experiment(type_problem, dim, type_instance, name_file=pathResult + name_file_result,
+                                    **params)
 
     print(list_scores)
     average_test_score = np.mean(list_scores)
 
     print("average_test_score : " + str(average_test_score))
-
-
-
-

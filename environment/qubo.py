@@ -6,7 +6,7 @@ import numpy as np
 
 
 
-def get_Score_trajectoriesQUBO_cuda(strategy, N, nb_instances, nb_restarts, budget, size_pop, tensor_Q, device, verbose , name_file):
+def get_Score_trajectoriesQUBO_cuda(strategy, N, nb_instances, nb_restarts, budget, size_pop, tensor_Q, device, verbose , name_file, logger=None, log_every=100):
 
     strategy.reset_learned_parameters(nb_instances*nb_restarts)
 
@@ -82,6 +82,12 @@ def get_Score_trajectoriesQUBO_cuda(strategy, N, nb_instances, nb_restarts, budg
                            current_score = torch.mean(current_score).item())
 
 
+        # logger(evals, scores): scores = best-so-far score of each run, natural scale of the problem
+        if(logger is not None):
+            evals = (epoch + 1)*size_pop
+            if(evals % log_every == 0 or epoch == nb_iterations - 1):
+                logger(evals, -bestScore.cpu().numpy())
+
         if(name_file is not None):
             if(((epoch +1)*size_pop) % 100 == 0):
                 
@@ -104,7 +110,8 @@ def get_Score_trajectoriesQUBO_cuda(strategy, N, nb_instances, nb_restarts, budg
 
 
     
-    return bestScore_np
+    # best score of each run, in the natural scale of the problem (QUBO: energy x^T Q x, to minimize)
+    return -bestScore.cpu().numpy()
 
 
 

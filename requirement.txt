@@ -2,3 +2,8 @@ numpy==1.26.4
 torch==2.5.0
 tqdm
 nevergrad
+hydra-core
+pandas
+matplotlib
+scipy
+pyyaml
