@@ -92,13 +92,72 @@ class LinearCustom(torch.nn.Module):
 
 
 
+class LinearPerVariable(torch.nn.Module):
+    """Linear layer with its own weights for each variable (one network per variable, no parameter sharing).
+
+    weight: (nb_instances, nb_vars, in_features, out_features), bias: (nb_instances, nb_vars, out_features).
+    forward(data, order_variable):
+        - generation (order_variable of shape (nb_instances, size_pop) gives the variable decoded by each individual):
+          data (nb_instances, size_pop, in_features) -> (nb_instances, size_pop, out_features)
+        - training (order_variable is None, all variables decoded at once):
+          data (nb_instances, size_pop, nb_vars, in_features) -> (nb_instances, size_pop, nb_vars, out_features)
+    """
+
+    def __init__(self, nb_instances, nb_vars, in_features, out_features, bias=True):
+        super(LinearPerVariable, self).__init__()
+
+        self.in_features = in_features
+        self.out_features = out_features
+        self.nb_vars = nb_vars
+
+        self.weight = Parameter(torch.Tensor(nb_instances, nb_vars, in_features, out_features))
+
+        if bias:
+            self.bias = Parameter(torch.Tensor(nb_instances, nb_vars, out_features))
+        else:
+            self.register_parameter('bias', None)
+
+        self.reset_parameters()
+
+    def reset_parameters(self):
+        # same initialization convention as LinearCustom
+        stdv = 1. / math.sqrt(self.weight.size(3))
+        self.weight.data.uniform_(-stdv, stdv)
+        if self.bias is not None:
+            self.bias.data.uniform_(-stdv, stdv)
+
+    def forward(self, data, order_variable=None):
+
+        if order_variable is not None:
+            runs = torch.arange(self.weight.size(0), device=data.device).unsqueeze(1).expand_as(order_variable)
+            output = torch.einsum('rpi,rpio->rpo', data, self.weight[runs, order_variable])
+            if self.bias is not None:
+                output = output + self.bias[runs, order_variable]
+        else:
+            output = torch.einsum('rpvi,rvio->rpvo', data, self.weight)
+            if self.bias is not None:
+                output = output + self.bias.unsqueeze(1)
+
+        return output
+
+    def extra_repr(self):
+        return 'nb_vars={}, in_features={}, out_features={}, bias={}'.format(
+            self.nb_vars, self.in_features, self.out_features, self.bias is not None
+        )
+
+
+
 class RL_EDA_generator(torch.nn.Module):
     """Ensemble of all the generators."""
 
 
     def __init__(self, data_shape, nh, size_pop,  numberHiddenLayersG=1,
-                 device="cuda:0", cat_sizes=None, activation="Tanh", train_hidden=True):
+                 device="cuda:0", cat_sizes=None, activation="Tanh", train_hidden=True, share_params=True):
         """Init the model.
+
+        share_params: if True, a single network whose input and hidden layers are shared by all variables, with one
+        output head per variable (code of this repository, close to the share-params variant of the paper); if False,
+        one independent network per variable (standard version of the paper).
 
         train_hidden: if True, the input and hidden layers are registered as sub-modules and trained with the output
         layer; if False, they are kept in plain Python lists, so that they stay at their random initialization and only
@@ -138,18 +197,27 @@ class RL_EDA_generator(torch.nn.Module):
 
         # Input and hidden layers: trained only if registered in a ModuleList (train_hidden=True)
         self.train_hidden = train_hidden
+        self.share_params = share_params
         layer_list = torch.nn.ModuleList if train_hidden else list
 
         self.list_input_layer = layer_list()
-        self.list_input_layer.append(LinearCustom(data_shape[0], nb_vars, size_data_input, nh, size_pop))
-
         self.list_hidden_layer = layer_list()
-        for i in range(numberHiddenLayersG):
-            self.list_hidden_layer.append(LinearCustom(data_shape[0], nb_vars, nh, nh, size_pop))
 
+        if share_params:
+            self.list_input_layer.append(LinearCustom(data_shape[0], nb_vars, size_data_input, nh, size_pop))
+            for i in range(numberHiddenLayersG):
+                self.list_hidden_layer.append(LinearCustom(data_shape[0], nb_vars, nh, nh, size_pop))
 
-        # The output layer is always trained
-        self.output_layer = LinearCustom(data_shape[0], nb_vars, nh, output_dim, size_pop)
+            # The output layer is always trained
+            self.output_layer = LinearCustom(data_shape[0], nb_vars, nh, output_dim, size_pop)
+
+        else:
+            self.list_input_layer.append(LinearPerVariable(data_shape[0], nb_vars, size_data_input, nh))
+            for i in range(numberHiddenLayersG):
+                self.list_hidden_layer.append(LinearPerVariable(data_shape[0], nb_vars, nh, nh))
+
+            # The output layer is always trained
+            self.output_layer = LinearPerVariable(data_shape[0], nb_vars, nh, self.max_cat_size)
 
 
 
@@ -170,8 +238,9 @@ class RL_EDA_generator(torch.nn.Module):
 
             output = self.output_layer(out, order_variables)
 
-            output = output.view(self.batch_size,self.size_pop,self.nb_vars,  self.max_cat_size)
-            output = torch.gather(output, 2, order_variables.unsqueeze(2).unsqueeze(3).repeat([1,1,1,self.max_cat_size])).squeeze(2)
+            if self.share_params:
+                output = output.view(self.batch_size,self.size_pop,self.nb_vars,  self.max_cat_size)
+                output = torch.gather(output, 2, order_variables.unsqueeze(2).unsqueeze(3).repeat([1,1,1,self.max_cat_size])).squeeze(2)
 
         else:
 
@@ -196,8 +265,9 @@ class RL_EDA_generator(torch.nn.Module):
 
             output = self.output_layer(out)
 
-            output = output.view(self.batch_size, self.size_pop, self.nb_vars, self.nb_vars, self.max_cat_size)
-            output = torch.gather(output, 3, self.tensor_index_variables).squeeze(3)
+            if self.share_params:
+                output = output.view(self.batch_size, self.size_pop, self.nb_vars, self.nb_vars, self.max_cat_size)
+                output = torch.gather(output, 3, self.tensor_index_variables).squeeze(3)
 
         output = torch.softmax(output ,  -1)
 

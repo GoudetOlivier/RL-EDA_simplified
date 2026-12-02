@@ -28,6 +28,7 @@ import copy
 #                 "k1_gen"     -> log pi_old(x_k|sigma_G ctx) - log pi_theta(x_k|sigma_G ctx)
 #                 "k1_train"   -> log pi_old(x_k|sigma_T ctx) - log pi_theta(x_k|sigma_T ctx)
 #   train_hidden: train the input and hidden layers (default) or only the output layer (original code)
+#   share_params: one network shared by all variables (default, code of this repository) or one network per variable (standard version of the paper)
 # All KL variants are averaged over (runs, individuals, variables), as in the original code, so that beta keeps the same scale.
 
 GEN_ORDERS = ("sigma", "delta")
@@ -41,7 +42,7 @@ class RL_EDA(Abstract_EDA):
 
     def __init__(self, N,  lambda_,  beta,  device,  numberHiddenLayersG, nh,    nb_train, epsilon, learning_rate, dim_variables, activation,
                  gen_order="sigma", train_order="sigma", adv="old", surrogate="ratio_gen", kl="full_cross",
-                 train_hidden=True):
+                 train_hidden=True, share_params=True):
 
         Abstract_EDA.__init__(self, N, lambda_, device)
 
@@ -65,6 +66,7 @@ class RL_EDA(Abstract_EDA):
         self.surrogate = surrogate
         self.kl = kl
         self.train_hidden = train_hidden
+        self.share_params = share_params
 
         # Creating functions to set thresholds for probabilities
         self.first_threshold = torch.nn.Threshold(self.epsilon, self.epsilon)
@@ -90,7 +92,7 @@ class RL_EDA(Abstract_EDA):
         self.orderGenerator = OrderGenerator(self.device,  nb_runs, self.lambda_, self.N).to(self.device)
 
         # Initializing value generator
-        self.generator = RL_EDA_generator((self.nb_runs, self.lambda_, self.N), self.nh,self.lambda_,numberHiddenLayersG=self.numberHiddenLayersG, device=self.device, cat_sizes= self.dim_variables, activation=self.activation, train_hidden=self.train_hidden).to(self.device)
+        self.generator = RL_EDA_generator((self.nb_runs, self.lambda_, self.N), self.nh,self.lambda_,numberHiddenLayersG=self.numberHiddenLayersG, device=self.device, cat_sizes= self.dim_variables, activation=self.activation, train_hidden=self.train_hidden, share_params=self.share_params).to(self.device)
 
         self.generator.reset_parameters()
 

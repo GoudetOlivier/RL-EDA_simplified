@@ -72,6 +72,31 @@ def test_train_hidden():
     print("train_hidden: OK", n_params)
 
 
+def test_generation_training_consistency():
+    """The probabilities computed during sequential generation must equal those recomputed in one pass during training
+    with the generation masks (both forward paths of the generator), with and without shared parameters."""
+    for share in (True, False):
+        torch.manual_seed(0)
+        s = RL_EDA(8, 6, 1.0, DEVICE, 1, 16, 2, 0.001, 0.001, [3] * 8, "Tanh", share_params=share)
+        s.reset_learned_parameters(3)
+        with torch.no_grad():
+            pop = torch.zeros((3, 6, 8))
+            order, dag = s.orderGenerator.get_order()
+            mask = dag.long()
+            gen_probas = torch.zeros((3, 6, 8, 3))
+            for i in range(8):
+                v = order[:, :, i]
+                dag_input = mask.gather(3, v.unsqueeze(2).unsqueeze(3).repeat(1, 1, 8, 1))
+                p = s.generator(pop, dag_input.squeeze(), v)
+                gen_probas.scatter_(2, v.unsqueeze(2).unsqueeze(3).repeat(1, 1, 1, 3), p.unsqueeze(2))
+                x = torch.distributions.Categorical(p).sample().float()
+                pop.scatter_(2, v.unsqueeze(2), x.unsqueeze(2))
+            train_probas = s.generator(pop, mask)
+        assert torch.allclose(gen_probas, train_probas, atol=1e-5), share
+        n = len(list(s.generator.parameters()))
+        print("generation/training consistency (share_params=%s, %d parameter tensors): OK" % (share, n))
+
+
 def test_ratio_train_is_one_at_start():
     """With the same-context ratio, ratios and KLs computed in the training context are 1 / 0 before the first step."""
     torch.manual_seed(0)
@@ -98,10 +123,10 @@ def smoke_all_combinations(budget=100, nb_train=2):
     vectorIndex_th = torch.tensor([D ** (K - i) for i in range(K + 1)], dtype=torch.float32)
     locus, contrib, _ = getTensorInstances_NK("instances/nk/%d/%d/" % (N, K), nb_instances, nb_restarts, lambda_, N, D, K, DEVICE)
     n = 0
-    for g, t, a, su, kl in itertools.product(GEN_ORDERS, TRAIN_ORDERS, ADVANTAGES, SURROGATES, KLS):
+    for g, t, a, su, kl, share in itertools.product(GEN_ORDERS, TRAIN_ORDERS, ADVANTAGES, SURROGATES, KLS, (True, False)):
         torch.manual_seed(0)
         s = RL_EDA(N, lambda_, 1.0, DEVICE, 0, 16, nb_train, 0.001, 0.001, [D] * N, "relu",
-                   gen_order=g, train_order=t, adv=a, surrogate=su, kl=kl)
+                   gen_order=g, train_order=t, adv=a, surrogate=su, kl=kl, share_params=share)
         scores = get_Score_trajectoriesNK_cuda(s, N, K, D, nb_instances, nb_restarts, budget, lambda_,
                                                vectorIndex_th, locus, contrib, DEVICE, False, tmp)
         assert all(math.isfinite(float(x)) for x in scores), (g, t, a, su, kl, scores)
@@ -113,5 +138,6 @@ if __name__ == "__main__":
     test_advantages()
     test_identity_order()
     test_train_hidden()
+    test_generation_training_consistency()
     test_ratio_train_is_one_at_start()
     smoke_all_combinations()

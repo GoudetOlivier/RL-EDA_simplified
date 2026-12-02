@@ -36,9 +36,10 @@ if __name__ == '__main__':
 
     # Generator parameters
     parser.add_argument('--lambda_', type=int, default=10, help='lambda : size pop EDA')
-    parser.add_argument('--numberHiddenLayersG', type=int, default=-1, help='number of hidden layers in the generator')
-    parser.add_argument('--nh', type=int, default=100, help='number of neurons in each hidden layer of the generator')
-    parser.add_argument('--activation', type=str, default="relu", help='activation function in generator')
+    parser.add_argument('--numberHiddenLayersG', type=int, default=-1, help='number of hidden layers in the generator in addition to the input layer (-1: int(max(0, log2(N) + max_card - 8)) with shared parameters, 0 without)')
+    parser.add_argument('--nh', type=int, default=None, help='number of neurons in each hidden layer of the generator (default: 100 with shared parameters, 20 without; -1: N)')
+    parser.add_argument('--activation', type=str, default=None, help='activation function in generator: Tanh, relu, gelu, leaky_relu (default: relu with shared parameters, Tanh without)')
+    parser.add_argument('--share_params', action=argparse.BooleanOptionalAction, default=True, help='one network shared by all variables (default) or one network per variable (--no-share_params, standard version of the paper: by default 1 hidden layer of 20 Tanh neurons)')
      
     parser.add_argument('--epsilon', type=float, default=0.001, help='probability threshold')
 
@@ -92,6 +93,7 @@ if __name__ == '__main__':
     kl = args.kl
     tag = args.tag
     train_hidden = args.train_hidden
+    share_params = args.share_params
 
     numberHiddenLayersG = args.numberHiddenLayersG
     nh = args.nh
@@ -164,16 +166,22 @@ if __name__ == '__main__':
         dim_variables = [2 for i in range(N)]
 
 
+    if(nh is None):
+        nh = 100 if share_params else 20
+
     if(nh == -1):
         nh = N
 
+    if(activation is None):
+        activation = "relu" if share_params else "Tanh"
+
     if(numberHiddenLayersG == -1):
-        numberHiddenLayersG = int(max(0,math.log2(N)  + max(dim_variables) - 8))
+        numberHiddenLayersG = int(max(0,math.log2(N)  + max(dim_variables) - 8)) if share_params else 0
 
 
     name_file_result = "Test_" + type_strategy + "_" + type_problem + "_N_" + str(N) + "_t_" + str(
         type_instance) + "_lambda_" + str(lambda_) + "_beta_" + str(beta) + "_nb_train_" + str(
-        nb_train)  + "_L_" + str(numberHiddenLayersG) + "_nh_" + str(nh) + "_activation_" + str(activation) + "_gen_" + gen_order + "_train_" + train_order + "_adv_" + adv + "_sur_" + surrogate + "_kl_" + kl + "_trainhid_" + str(int(train_hidden)) + (("_" + tag) if tag else "") + "_" + datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "_" + str(seed) + ".txt"
+        nb_train)  + "_L_" + str(numberHiddenLayersG) + "_nh_" + str(nh) + "_activation_" + str(activation) + "_gen_" + gen_order + "_train_" + train_order + "_adv_" + adv + "_sur_" + surrogate + "_kl_" + kl + "_trainhid_" + str(int(train_hidden)) + "_share_" + str(int(share_params)) + (("_" + tag) if tag else "") + "_" + datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + "_" + str(seed) + ".txt"
 
 
 
@@ -186,7 +194,8 @@ if __name__ == '__main__':
     strategy = factory.createStrategyEA(typeStrategy, dim, lambda_, mu, rho, beta, device, numberHiddenLayersG, nh,
                                          nb_train, epsilon, learning_rate, dim_variables, activation,
                                          gen_order=gen_order, train_order=train_order, adv=adv,
-                                         surrogate=surrogate, kl=kl, train_hidden=train_hidden)
+                                         surrogate=surrogate, kl=kl, train_hidden=train_hidden,
+                                         share_params=share_params)
 
 
     # Lancement des (nb_instances * nb_restarts) runs
