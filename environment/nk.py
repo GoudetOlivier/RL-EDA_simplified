@@ -173,17 +173,22 @@ def get_Score_trajectoriesNK_cuda(strategy, N, K, D, nb_instances, nb_restarts, 
         bestScore = torch.where(current_score > bestScore, current_score,  bestScore)
 
 
+        # Hamming distances between each individual of the population and the best solution found so far (runs x lambda)
+        if(logger is not None and (((epoch + 1)*size_pop) % log_every == 0 or epoch == nb_iterations - 1)):
+            dist = (tensor_solution.squeeze(3) != bestGlobalSolution.unsqueeze(1)).sum(2).float().cpu().numpy()
+
         strategy.updateDistribution(tensor_solution, tensor_score)
 
         if(verbose):
             pbar.set_postfix(bestScore=torch.mean(bestScore).item(),
                             current_score = torch.mean(current_score).item())
 
-        # logger(evals, scores): scores = best-so-far score of each run, natural scale of the problem
+        # logger(evals, scores, dist): scores = best-so-far score of each run (natural scale of the problem),
+        # dist = Hamming distances population / best-so-far solution (runs x lambda)
         if(logger is not None):
             evals = (epoch + 1)*size_pop
             if(evals % log_every == 0 or epoch == nb_iterations - 1):
-                logger(evals, bestScore.cpu().numpy())
+                logger(evals, bestScore.cpu().numpy(), dist)
 
         if(name_file is not None):
             if(((epoch +1)*size_pop) % 100 == 0):

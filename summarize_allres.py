@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 RES_FILES = ["curve"]               # result files of each job (results/<array id>_<config>/curve.csv)
-COL_NAMES = "mean;median"           # columns of curve.csv to summarize (also: std, min, max, q10, q25, q75, q90, inst_<i>)
+COL_NAMES = "mean;median;dist_mean;dist_std"   # columns of curve.csv to summarize (also: std, min, max, q10, q25, q75, q90, inst_<i>)
 STEP_NAME = "evals"
 GROUP_STATS = "config;seed"         # aggregated keys: one group = jobs differing only by these keys
 DIVIDE_STATS = "type_problem;dim;type_instance"   # one summary directory per value of these keys (if in configs.csv)

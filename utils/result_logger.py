@@ -1,9 +1,13 @@
 """Result files of one job (one hydra run), readable by summarize_res.py.
 
 <savedir>/curve.csv         one row every `log_every` evaluations (and at the end of the budget):
-                            evals, time_s, mean, std, median, min, max, q10, q25, q75, q90, inst_0, ..., inst_{I-1}
-                            statistics of the best-so-far score over the I x R runs (I instances x R restarts);
-                            inst_i = mean over the R restarts of instance i.
+                            evals, time_s, mean, std, median, min, max, q10, q25, q75, q90, dist_mean, dist_std,
+                            inst_0, ..., inst_{I-1}
+                            mean ... q90: statistics of the best-so-far score over the I x R runs (I instances x R
+                            restarts); inst_i = mean over the R restarts of instance i;
+                            dist_mean / dist_std: mean / standard deviation, over the lambda individuals of the current
+                            population, of their Hamming distance to the best solution found so far in the run,
+                            averaged over the I x R runs (Fig. 2b of the paper).
 <savedir>/final_scores.csv  best score of each run at the end: instance, restart, score
 <savedir>/summary.yaml      final statistics, runtime, score direction, architecture actually used
 
@@ -35,14 +39,20 @@ class CurveLogger:
         self.direction = direction
         self.path = os.path.join(savedir, curve_file)
         self.t0 = time.time()
-        self.header = ["evals", "time_s"] + STAT_COLS + ["inst_%d" % i for i in range(nb_instances)]
+        self.header = ["evals", "time_s"] + STAT_COLS + ["dist_mean", "dist_std"] \
+            + ["inst_%d" % i for i in range(nb_instances)]
         with open(self.path, "w", newline="") as f:
             csv.writer(f).writerow(self.header)
 
-    def __call__(self, evals, scores):
+    def __call__(self, evals, scores, dist=None):
         scores = np.asarray(scores, dtype=np.float64).reshape(self.nb_instances, self.nb_restarts)
         s = _stats(scores.ravel())
-        row = [int(evals), round(time.time() - self.t0, 3)] + ["%.8g" % s[c] for c in STAT_COLS] \
+        if dist is None:
+            d = ["", ""]
+        else:   # dist: (runs, lambda)
+            dist = np.asarray(dist, dtype=np.float64)
+            d = ["%.6g" % dist.mean(axis=1).mean(), "%.6g" % dist.std(axis=1).mean()]
+        row = [int(evals), round(time.time() - self.t0, 3)] + ["%.8g" % s[c] for c in STAT_COLS] + d \
             + ["%.8g" % v for v in scores.mean(axis=1)]
         with open(self.path, "a", newline="") as f:  # one write per row: partial curves survive a time-out
             csv.writer(f).writerow(row)
