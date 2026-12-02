@@ -19,19 +19,19 @@ python main_rl_eda.py QUBO 128 0 --verbose
 
 The following options of `main_rl_eda.py` select the variant. Defaults reproduce the original code, except `--train_hidden`, which is on by default (use `--no-train_hidden` to recover the original behaviour).
 
-Notation: `ctx_G(k)` (resp. `ctx_T(k)`) denotes the variables generated before `x_k` in the generation order (resp. in the training order); `pi_old` is the policy that generated the population, and `pi_new` the policy being trained.
+Notation: $`\sigma_G`$ (resp. $`\sigma_T`$) is the generation (resp. training) order of an individual, and $`c^G_k`$ (resp. $`c^T_k`$) the context of $`x_k`$ in this order, i.e. the variables generated before $`x_k`$; $`\pi_{\text{old}}`$ is the policy that generated the population and $`\pi_\theta`$ the policy being trained; $`A_i`$ is the advantage of individual $`i`$.
 
 | Option | Values | Meaning |
 |---|---|---|
 | `--gen_order` | `sigma` (default), `delta` | random order per individual at each generation, or fixed (identity) order |
 | `--train_order` | `sigma` (default), `delta` | new random order per individual at each training epoch, or the generation order |
-| `--adv` | `old` (default), `ties`, `ties_pos` | `linspace(-1,1)` over the sorted population with arbitrary tie-breaking; same utility averaged over tied individuals; positive part `max(U,0)` averaged over ties |
-| `--surrogate` | `ratio_gen` (default), `ratio_train`, `log` | `pi_new(x_k ; ctx_T(k)) / pi_old(x_k ; ctx_G(k))`; `pi_new(x_k ; ctx_T(k)) / pi_old(x_k ; ctx_T(k))`; `log pi_new(x_k ; ctx_T(k))` (IGO-ML) |
-| `--kl` | `full_cross` (default), `full_gen`, `full_train`, `k1_cross`, `k1_gen`, `k1_train` | `full_*`: exact per-variable divergence `KL( pi_old(. ; ctx_a(k)) , pi_new(. ; ctx_b(k)) )`; `k1_*`: sampled log-ratio `log pi_old(x_k ; ctx_a(k)) - log pi_new(x_k ; ctx_b(k))`. The suffix gives `(a,b)`: `cross` = (G,T), `gen` = (G,G), `train` = (T,T). `k1_cross` is the sequence-level KL of the corrected paper |
+| `--adv` | `old` (default), `ties`, `ties_pos` | utilities $`U`$ linearly spaced in $`[-1,1]`$ over the sorted population, ties broken arbitrarily; same utility averaged over tied individuals; positive part $`\max(U,0)`$ averaged over ties |
+| `--surrogate` | `ratio_gen` (default), `ratio_train`, `log` | term weighted by $`A_i`$, for each variable $`k`$: $`\pi_\theta(x_k \mid c^T_k) / \pi_{\text{old}}(x_k \mid c^G_k)`$; $`\pi_\theta(x_k \mid c^T_k) / \pi_{\text{old}}(x_k \mid c^T_k)`$; $`\log \pi_\theta(x_k \mid c^T_k)`$ (IGO-ML) |
+| `--kl` | `full_cross` (default), `full_gen`, `full_train`, `k1_cross`, `k1_gen`, `k1_train` | `full_*`: exact per-variable divergence $`\mathrm{KL}\big(\pi_{\text{old}}(\cdot \mid c^a_k) \,\Vert\, \pi_\theta(\cdot \mid c^b_k)\big)`$; `k1_*`: sampled log-ratio $`\log \pi_{\text{old}}(x_k \mid c^a_k) - \log \pi_\theta(x_k \mid c^b_k)`$. The suffix gives $`(a,b)`$: `cross` = $`(G,T)`$, `gen` = $`(G,G)`$, `train` = $`(T,T)`$. `k1_cross` is the sequence-level KL of the corrected paper |
 | `--train_hidden` / `--no-train_hidden` | on by default | train the input and hidden layers of the generator, or only its output layer (original code) |
 | `--share_params` / `--no-share_params` | on by default | one network shared by all variables (input and hidden layers shared, one output head per variable), or one independent network per variable (standard version of the paper; then by default 1 hidden layer of 20 `Tanh` neurons, i.e. `--numberHiddenLayersG 0 --nh 20 --activation Tanh`) |
-| `--distill_gamma` | `0` (default = off), `>= 0` | weight `gamma` of the optional order-distillation term (see below) |
-| `--distill_M` | `100` (default) | number of samples of the old model drawn at each update for the distillation term |
+| `--distill_gamma` | `0` (default = off), $`\gamma \ge 0`$ | weight $`\gamma`$ of the optional order-distillation term (see below) |
+| `--distill_M` | `100` (default) | number $`M`$ of samples of the old model drawn at each update for the distillation term |
 
 The order configurations of the paper are:
 - `(delta,delta)`: `--gen_order delta --train_order delta`
@@ -41,24 +41,24 @@ The order configurations of the paper are:
 
 ### Order distillation and model diagnostics (optional, off by default)
 
-**Distillation** (`distill_gamma = gamma > 0`, `distill_M = M`). The maximized objective of each update becomes
+**Distillation** (`distill_gamma` $`= \gamma > 0`$, `distill_M` $`= M`$). With $`\lambda`$ the population size (`lambda_`), $`n`$ the number of variables and $`E`$ the number of epochs per update (`nb_train`), the objective maximized at each update becomes
 
+```math
+\mathcal{L}(\theta) \;=\; \text{surrogate} \;-\; \beta\,\text{KL} \;+\; \gamma\,\frac{1}{\lambda n}\sum_{m}\sum_{k=1}^{n} \log \pi_\theta\big(x^{(m)}_k \mid c^{T}_{mk}\big)
 ```
-surrogate - beta * KL  +  gamma * mean_{m,k} log pi_new(x^(m)_k ; ctx_T(k))
-```
 
-where the `x^(m)` are `M` fresh sequences generated by the old model `pi_old`, each with its own random generation order, and `ctx_T` comes from a new random order drawn at each epoch. These samples are not evaluated by the objective function. The term pushes the generator towards an order-invariant model that reproduces what `pi_old` generates on average over the orders. It is the sequence-level `k1_cross` used as a distillation term, with two differences from the `k1_*` KL variants: it is estimated on samples other than the evaluated population (so the advantages are not shifted), and it has its own weight `gamma`, distinct from `beta`. With `gamma = 0` the code is exactly the previous one (same scores).
+where the $`x^{(m)} \sim \pi_{\text{old}}(\cdot \mid \sigma^{(m)}_G)`$ are fresh sequences generated by the old model, each with its own random generation order, and $`c^T_{mk}`$ is the context of $`x^{(m)}_k`$ in a new random order $`\sigma_T`$ drawn at each epoch (the sum runs over the chunk of $`\lambda`$ samples used at that epoch). These samples are not evaluated by the objective function. In expectation, the term is maximal when, for every order $`\sigma_T`$, $`\pi_\theta(\cdot \mid \sigma_T) = \mathbb{E}_{\sigma_G}\big[\pi_{\text{old}}(\cdot \mid \sigma_G)\big]`$: it pushes the generator towards an order-invariant model that reproduces what $`\pi_{\text{old}}`$ generates on average over the orders. It is the sequence-level `k1_cross` used as a distillation term, with two differences from the `k1_*` KL variants: it is estimated on samples other than the evaluated population (so the advantages $`A_i`$ are not shifted), and it has its own weight $`\gamma`$, distinct from $`\beta`$. With $`\gamma = 0`$ the code is exactly the previous one (same scores).
 
-- The `M` samples are drawn once per update, in chunks of `lambda_`, one chunk per epoch, cycling over the chunks. Each sample is thus reused `nb_train * lambda_ / M` times, each time with a different training order: 5 times with the defaults (`M = 100`, `nb_train = 50`, `lambda_ = 10`), once with `M = nb_train * lambda_`.
-- Normalization (mean over samples and variables) is the same as for the surrogate and the KL.
-- Cost per update: generating the `M` samples (`M / lambda_` times the generation of the population, `N` sequential steps per chunk) and one more forward/backward pass per epoch. On a V100 with NK n=256 (`config_base`), a run takes about twice as long with `gamma > 0`.
+- The $`M`$ samples are drawn once per update, in chunks of $`\lambda`$, one chunk per epoch, cycling over the chunks. Each sample is thus reused $`E\lambda/M`$ times, each time with a different training order: 5 times with the defaults ($`M = 100`$, $`E = 50`$, $`\lambda = 10`$), once with $`M = E\lambda`$.
+- The normalization (mean over samples and variables) is the same as for the surrogate and the KL.
+- Cost per update: generating the $`M`$ samples ($`M/\lambda`$ times the generation of the population, $`n`$ sequential steps per chunk) and one more forward/backward pass per epoch. On a V100 with NK $`n = 256`$ (`config_base`), a run takes about twice as long with $`\gamma > 0`$.
 
-**Diagnostics** (`diagnostics: true`, hydra `main.py` only). Two extra columns in `curve.csv`, computed at each log point on `lambda_` sequences `x ~ pi_new(. ; sigma_1)` per run and averaged over the runs. The random generator state is saved and restored, so the runs are unchanged (same scores with or without diagnostics).
+**Diagnostics** (`diagnostics: true`, hydra `main.py` only). Two extra columns in `curve.csv`, computed at each log point on $`\lambda`$ sequences $`x \sim \pi_\theta(\cdot \mid \sigma_1)`$ per run and averaged over the runs, with $`\sigma_1, \sigma_2`$ two independent random orders and $`c^1_k, c^2_k`$ the contexts of $`x_k`$ in these orders. The random generator state is saved and restored, so the runs are unchanged (same scores with or without diagnostics).
 
 | Column | Definition | 0 for |
 |---|---|---|
-| `order_kl` | k1 estimate of `KL( pi_new(. ; sigma_1) , pi_new(. ; sigma_2) )` in nats per sequence, for two independent random orders `sigma_1`, `sigma_2` | an order-invariant model |
-| `ctx_tv` | total variation between `pi_new(. ; ctx_1(k))` and `pi_new(. ; ctx_2(k))`, averaged over the variables, where `ctx_1(k)`, `ctx_2(k)` are the contexts of `x_k` in `sigma_1` and `sigma_2` | a model with independent variables |
+| `order_kl` | k1 estimate of $`\mathrm{KL}\big(\pi_\theta(\cdot \mid \sigma_1) \,\Vert\, \pi_\theta(\cdot \mid \sigma_2)\big)`$, i.e. the mean of $`\sum_k \big[\log \pi_\theta(x_k \mid c^1_k) - \log \pi_\theta(x_k \mid c^2_k)\big]`$, in nats per sequence | an order-invariant model |
+| `ctx_tv` | total variation $`\frac{1}{2}\sum_v \big\lvert \pi_\theta(v \mid c^1_k) - \pi_\theta(v \mid c^2_k) \big\rvert`$, averaged over the variables $`k`$ and the samples | a model with independent variables |
 
 ```
 python main.py adv=ties surrogate=ratio_train kl=full_train distill_gamma=1.0 distill_M=100 diagnostics=true
