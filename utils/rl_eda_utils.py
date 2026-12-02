@@ -122,12 +122,12 @@ class RL_EDA_generator(torch.nn.Module):
 
 
         # These layers are not trained
-        #self.list_input_layer = torch.nn.ModuleList()
-        self.list_input_layer = []
+        self.list_input_layer = torch.nn.ModuleList()
+        #self.list_input_layer = []
         self.list_input_layer.append(LinearCustom(data_shape[0], nb_vars, size_data_input, nh, size_pop))
 
-        # self.list_hidden_layer = torch.nn.ModuleList()
-        self.list_hidden_layer = []
+        self.list_hidden_layer = torch.nn.ModuleList()
+        #self.list_hidden_layer = []
         for i in range(numberHiddenLayersG):
             self.list_hidden_layer.append(LinearCustom(data_shape[0], nb_vars, nh, nh, size_pop))
 
@@ -166,7 +166,6 @@ class RL_EDA_generator(torch.nn.Module):
             
 
             data_input = data_input_tmp * torch.transpose(mask_input, 2,3).unsqueeze(4)
-            
             
             
             data_input = data_input.view(data_input.size()[0], data_input.size()[1], data_input.size()[2], -1)
