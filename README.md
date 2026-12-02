@@ -30,7 +30,6 @@ Notation: `ctx_G(k)` (resp. `ctx_T(k)`) denotes the variables generated before `
 | `--kl` | `full_cross` (default), `full_gen`, `full_train`, `k1_cross`, `k1_gen`, `k1_train` | `full_*`: exact per-variable divergence `KL( pi_old(. ; ctx_a(k)) , pi_new(. ; ctx_b(k)) )`; `k1_*`: sampled log-ratio `log pi_old(x_k ; ctx_a(k)) - log pi_new(x_k ; ctx_b(k))`. The suffix gives `(a,b)`: `cross` = (G,T), `gen` = (G,G), `train` = (T,T). `k1_cross` is the sequence-level KL of the corrected paper |
 | `--train_hidden` / `--no-train_hidden` | on by default | train the input and hidden layers of the generator, or only its output layer (original code) |
 | `--share_params` / `--no-share_params` | on by default | one network shared by all variables (input and hidden layers shared, one output head per variable), or one independent network per variable (standard version of the paper; then by default 1 hidden layer of 20 `Tanh` neurons, i.e. `--numberHiddenLayersG 0 --nh 20 --activation Tanh`) |
-
 | `--distill_gamma` | `0` (default = off), `>= 0` | weight `gamma` of the optional order-distillation term (see below) |
 | `--distill_M` | `100` (default) | number of samples of the old model drawn at each update for the distillation term |
 
