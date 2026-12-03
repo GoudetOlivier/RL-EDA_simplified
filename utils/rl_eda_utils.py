@@ -253,7 +253,6 @@ class RL_EDA_generator(torch.nn.Module):
             data_input = data_input_tmp * torch.transpose(mask_input, 2,3).unsqueeze(4)
             
             
-            
             data_input = data_input.view(data_input.size()[0], data_input.size()[1], data_input.size()[2], -1)
 
             out = self.list_input_layer[0](data_input)
