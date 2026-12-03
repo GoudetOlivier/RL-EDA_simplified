@@ -1,0 +1,9 @@
+# Standard version of the paper: one network per variable, 1 hidden layer of 20 Tanh neurons
+defaults:
+  - config_base
+  - _self_
+
+share_params: false
+nh: 20
+activation: Tanh
+numberHiddenLayersG: 0

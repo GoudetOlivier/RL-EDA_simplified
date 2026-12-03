@@ -1,0 +1,71 @@
+# Default configuration of main.py (hydra). Every key can be overridden on the command line (key=value),
+# in a param grid file of launcher.sh (parametres[key]="v1;v2"), or in a variant yaml of this directory
+# (defaults: [config_base, _self_]) selected with  launcher.sh ... --config <name>  /  main.py --config-name=<name>.
+
+defaults:
+  - _self_
+
+# ---------------- bookkeeping (set by srun_job.sh, do not put in param grids) ----------------
+output: xx                       # name of the xp (launcher.sh <nom_xps>)
+job: 'unknown_job_idx'           # <slurm array id>_<config idx>  (local_<config idx> in local mode)
+prefix_savedir: .
+savedir: ${prefix_savedir}/results/${job}      # curve.csv, final_scores.csv, summary.yaml, setter_conf.yaml
+ref_dir: .                       # repository the xp dir was copied from (instances are read there, not copied)
+tmp_dir: null                    # JOBSCRATCH on Jean Zay (passed by launcher.sh, unused: results are tiny)
+load_params_from: null           # path of a setter_conf.yaml to re-run (base < saved < command line)
+instances_dir: ${ref_dir}/instances
+
+# ---------------- problem ----------------
+type_problem: NK                 # NK, NK3 or QUBO
+dim: 64                          # N
+type_instance: 4                 # K for NK / NK3, PUBOi type t for QUBO
+nb_instances_test: 10            # I instances ...
+nb_restarts: 10                  # ... x R restarts, all run in parallel on the device
+budget: 10000                    # evaluations of the objective per run
+
+# ---------------- run ----------------
+seed: 0
+device: auto                     # auto (cuda:0 if available, else cpu), cpu, cuda, cuda:1, ...
+verbose: false
+log_every: 100                   # evaluations between two rows of curve.csv (multiple of lambda_)
+write_txt: false                 # also write the legacy txt file of main_rl_eda.py in savedir
+
+# ---------------- strategy ----------------
+type_strategy: RL-EDA            # RL-EDA, UMDA, PBIL
+lambda_: 10                      # population size
+beta: 1.0                        # KL coefficient
+nb_train: 50                     # epochs E per generation
+learning_rate: 0.001
+epsilon: 0.001                   # probability threshold
+mu: 3                            # UMDA / PBIL
+rho: 0.1                         # PBIL
+
+# generator (null / -1 = defaults depending on share_params:
+#   share_params=true : relu, 100 neurons, int(max(0, log2(N) + max_card - 8)) hidden layers
+#   share_params=false: Tanh, 20 neurons, 0 extra hidden layer (1 hidden layer per variable, paper's standard version))
+share_params: true
+train_hidden: true               # false: only the output layer is trained (original code)
+numberHiddenLayersG: -1
+nh: null
+activation: null
+
+# variants (defaults = original code)
+gen_order: sigma                 # sigma (random) | delta (fixed)
+train_order: sigma               # sigma (new random order per epoch) | delta (generation order)
+adv: old                         # old | ties | ties_pos
+surrogate: ratio_gen             # ratio_gen | ratio_train | log
+kl: full_cross                   # full_cross | full_gen | full_train | k1_cross | k1_gen | k1_train
+
+# optional order distillation (see eda_strategies/RL_EDA.py): + distill_gamma * mean log pi_theta(x | sigma_T)
+# on fresh samples x ~ pi_old(.|sigma_G) of the old model (no evaluation of f); 0 = off
+distill_gamma: 0.0
+distill_M: 100                   # samples drawn per update (chunks of lambda_, one chunk per epoch, cycling)
+diagnostics: false               # log order_kl and ctx_tv in curve.csv (model samples only, no evaluation of f)
+
+# ---------------- hydra: no outputs/ dir, no chdir, hydra log in savedir ----------------
+hydra:
+  output_subdir: null
+  job:
+    chdir: false
+  run:
+    dir: ${savedir}

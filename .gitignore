@@ -1,0 +1,7 @@
+__pycache__/
+*.out
+xp/
+summaries/
+outputs/
+results/unknown_job_idx/
+results/local_*/

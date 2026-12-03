@@ -1,0 +1,8 @@
+# Corrected variant of the paper (Sec. 3.3 / App. C): tie-averaged ranks, same-context ratio, sequence-level KL (k1)
+defaults:
+  - config_base
+  - _self_
+
+adv: ties
+surrogate: ratio_train
+kl: k1_cross
