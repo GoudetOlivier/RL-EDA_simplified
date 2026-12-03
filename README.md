@@ -150,6 +150,14 @@ python scripts/plot_fig2.py <xp dir> --fix adv=ties surrogate=ratio_train kl=k1_
 python scripts/plot_fig2.py <xp dir> --vary adv --fix gen_order=sigma train_order=sigma   # other comparisons
 ```
 
+**Order distillation** (one row per (`surrogate`, `kl`), one curve per `distill_gamma`; columns: score, Hamming distance to the best solution, `order_kl`, `ctx_tv`; jobs with the same values, e.g. several seeds, averaged):
+
+```
+python scripts/plot_distill.py <xp dir>                                           # -> <xp dir>/summaries/distill/
+python scripts/plot_distill.py <xp dir> --vary distill_M --fix distill_gamma=1
+python scripts/plot_distill.py <xp dir> --vary kl --rows adv --fix surrogate=ratio_gen   # any key of the config
+```
+
 **Cancel jobs** whose configuration matches given values:
 
 ```
