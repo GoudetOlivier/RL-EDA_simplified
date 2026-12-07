@@ -31,12 +31,16 @@ if __name__ == '__main__':
     # Generator parameters
     parser.add_argument('--lambda_', type=int, default=10, help='lambda : size pop EDA')
     parser.add_argument('--numberHiddenLayersG', type=int, default=-1, help='number of hidden layers in the generator in addition to the input layer (-1: int(max(0, log2(N) + max_card - 8)) with shared parameters, 0 without)')
-    parser.add_argument('--nh', type=int, default=None, help='number of neurons in each hidden layer of the generator (default: 100 with shared parameters, 20 without; -1: N)')
+    parser.add_argument('--nh', type=int, default=None, help='number of neurons in each hidden layer of the generator (default: 128 with shared parameters, 20 without; -1: N)')
     parser.add_argument('--activation', type=str, default=None, help='activation function in generator: Tanh, relu, gelu, leaky_relu (default: relu with shared parameters, Tanh without)')
     parser.add_argument('--distill_gamma', type=float, default=0.0, help='weight of the optional order-distillation term (0 = off): + gamma * mean log pi_theta(x | sigma_T) on fresh samples x ~ pi_old(.|sigma_G)')
     parser.add_argument('--distill_M', type=int, default=100, help='samples of the old model drawn per update for the distillation term')
-    parser.add_argument('--share_params', action=argparse.BooleanOptionalAction, default=True, help='one network shared by all variables (default) or one network per variable (--no-share_params, standard version of the paper: by default 1 hidden layer of 20 Tanh neurons)')
-     
+    parser.add_argument('--share_params', dest='share_params', action='store_true',
+                        help='one network shared by all variables (default)')
+    parser.add_argument('--no-share_params', dest='share_params', action='store_false',
+                        help='one network per variable (standard version of the paper)')
+    parser.set_defaults(share_params=True)
+        
     parser.add_argument('--epsilon', type=float, default=0.001, help='probability threshold')
 
 
@@ -49,9 +53,13 @@ if __name__ == '__main__':
     parser.add_argument('--gen_order', type=str, default="sigma", choices=["sigma", "delta"], help='generation order: random (sigma) or fixed (delta)')
     parser.add_argument('--train_order', type=str, default="sigma", choices=["sigma", "delta"], help='training order: new random order at each epoch (sigma) or generation order (delta)')
     parser.add_argument('--adv', type=str, default="old", choices=["old", "ties", "ties_pos"], help='advantages: old (arbitrary tie-break), ties (tie-averaged), ties_pos (positive part of U, tie-averaged)')
-    parser.add_argument('--surrogate', type=str, default="ratio_gen", choices=["ratio_gen", "ratio_train", "log"], help='surrogate: ratio with old policy in generation context, ratio with old policy in training context, or log-likelihood (IGO-ML)')
-    parser.add_argument('--kl', type=str, default="full_cross", choices=["full_cross", "full_gen", "full_train", "k1_cross", "k1_gen", "k1_train"], help='KL regularization variant')
-    parser.add_argument('--train_hidden', action=argparse.BooleanOptionalAction, default=True, help='train the input and hidden layers of the generator (--no-train_hidden: only the output layer is trained, as in the original code)')
+    parser.add_argument('--surrogate', type=str, default="ratio_train", choices=["ratio_gen", "ratio_train", "log"], help='surrogate: ratio with old policy in generation context, ratio with old policy in training context, or log-likelihood (IGO-ML)')
+    parser.add_argument('--kl', type=str, default="full_train", choices=["full_cross", "full_gen", "full_train", "k1_cross", "k1_gen", "k1_train"], help='KL regularization variant')
+    parser.add_argument('--train_hidden', dest='train_hidden', action='store_true',
+                        help='train the input and hidden layers of the generator (default)')
+    parser.add_argument('--no-train_hidden', dest='train_hidden', action='store_false',
+                        help='only the output layer is trained, as in the original code')
+    parser.set_defaults(train_hidden=False)
     parser.add_argument('--tag', type=str, default="", help='optional tag added to the result file name')
     parser.add_argument('--instances_dir', type=str, default="instances", help='directory containing the QUBO, nk and nk3 instance folders')
 

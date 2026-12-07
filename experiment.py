@@ -29,13 +29,15 @@ SCORE_DIRECTION = {"NK": "max", "NK3": "max", "QUBO": "min"}
 def resolve_architecture(N, dim_variables, share_params, nh, activation, numberHiddenLayersG):
     """Default architecture: 2 x 100 relu (shared parameters) or 1 x 20 Tanh per variable (paper's standard version)."""
     if nh is None:
-        nh = 100 if share_params else 20
+        nh = 128 if share_params else 20
     if nh == -1:
         nh = N
     if activation is None:
         activation = "relu" if share_params else "Tanh"
     if numberHiddenLayersG == -1:
-        numberHiddenLayersG = int(max(0, math.log2(N) + max(dim_variables) - 8)) if share_params else 0
+        L = round(math.log2(N / 64)) + max(dim_variables) - 3
+        numberHiddenLayersG =  min(3, max(0, L))
+
     return nh, activation, numberHiddenLayersG
 
 
